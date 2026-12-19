@@ -137,3 +137,97 @@
 .admin-history-card .list-heading select{padding:10px;border:1px solid #deded7;background:#fafaf8;min-width:180px;}
 .stock-in{color:#27834b;font-weight:800;}.stock-out{color:#b43d32;font-weight:800;}
 @media(max-width:720px){.variant-editor-heading{align-items:flex-start;flex-direction:column;}.variant-editor-heading .outline-btn{width:100%;}.variant-input-row{grid-template-columns:1fr 1fr 34px;}.admin-history-card{padding:16px;}.admin-history-card .list-heading select{width:100%;}.detail-main-image img{padding:8px;}}
+
+/* Ajustes de galería y botón de talles */
+.product-image {
+  aspect-ratio: 1 / 1;
+  height: auto;
+  min-height: 0;
+  padding: 12px;
+  background: #e9e9e3;
+}
+.product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  object-position: center !important;
+  padding: 4px;
+}
+.product-card:hover .product-image img {
+  transform: scale(1.025);
+}
+.add-btn {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  right: 10px;
+  bottom: 10px;
+  padding: 11px 14px;
+  border: 1px solid #ffffff24;
+  border-radius: 3px;
+  background: #101114;
+  color: #fff;
+  box-shadow: 0 4px 14px #0002;
+  font: 800 9px/1 "DM Sans", sans-serif;
+  letter-spacing: .7px;
+  white-space: nowrap;
+  transition: background .2s, transform .2s;
+}
+.add-btn:not(:disabled):hover {
+  background: #303238;
+  transform: translateY(-2px);
+}
+.add-btn:disabled {
+  width: auto;
+  height: auto;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 3px;
+  background: #777;
+  color: #fff;
+  font: 800 8px/1 "DM Sans", sans-serif;
+  letter-spacing: .5px;
+  white-space: nowrap;
+}
+.detail-main-image {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: 680px;
+  aspect-ratio: 1 / 1;
+  padding: 18px;
+  background: #e9e9e3;
+}
+.detail-main-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  object-position: center center !important;
+  padding: 0;
+}
+.detail-thumbnail img {
+  object-fit: contain;
+  object-position: center;
+  padding: 4px;
+}
+@media (max-width: 720px) {
+  .product-image {
+    aspect-ratio: 1 / 1;
+    height: auto;
+    padding: 8px;
+  }
+  .add-btn {
+    right: 7px;
+    bottom: 7px;
+    padding: 9px 10px;
+    font-size: 8px;
+  }
+  .detail-main-image {
+    aspect-ratio: 1 / 1;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 12px;
+  }
+}
