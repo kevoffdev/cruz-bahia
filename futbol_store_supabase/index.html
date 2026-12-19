@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101114">
+  <title>FÚTBOL STORE | Botines & Sneakers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="announcement">ENVÍOS A TODO EL PAÍS · CONSULTÁ POR WHATSAPP</div>
+  <header class="site-header">
+    <a class="brand" href="#" data-view="store"><span class="brand-mark">FS</span><span>FÚTBOL<span class="brand-light">STORE</span></span></a>
+    <nav class="main-nav" aria-label="Navegación principal">
+      <a href="#" data-category="all" class="active">Inicio</a>
+      <a href="#" data-category="botines">Botines</a>
+      <a href="#" data-category="f11">Botines F11</a>
+      <a href="#" data-category="zapatillas">Zapatillas</a>
+      <a href="#" data-category="ojotas">Ojotas</a>
+      <a href="#" data-category="ofertas">Ofertas</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn" id="search-toggle" aria-label="Buscar">⌕</button>
+      <button class="icon-btn cart-trigger" id="cart-toggle" aria-label="Carrito">♧ <span id="cart-count">0</span></button>
+      <button class="admin-link" id="admin-open">ADMIN ↗</button>
+      <button class="mobile-menu" id="mobile-menu" aria-label="Abrir menú">☰</button>
+    </div>
+  </header>
+
+
+  <main id="store-view">
+
+
+    <section class="products-section section-wrap" id="products-section">
+      <div class="section-heading"><div><p class="eyebrow" id="products-eyebrow">SELECCIÓN DESTACADA</p><h2 id="products-title">PRODUCTOS</h2></div><span class="heading-note" id="product-count">0 PRODUCTOS</span></div>
+      <div class="filter-row">
+        <div class="catalog-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="search-input" type="search" placeholder="Buscar botines, marca o modelo..." aria-label="Buscar productos">
+          <button id="search-clear" type="button" aria-label="Limpiar búsqueda">✕</button>
+        </div>
+        <div class="filter-chips" id="brand-filters">
+          <button class="chip active" data-brand="all">Todas las marcas</button>
+          <button class="chip" data-brand="Nike">Nike</button>
+          <button class="chip" data-brand="Adidas">Adidas</button>
+          <button class="chip" data-brand="Puma">Puma</button>
+        </div>
+        <select id="sort-select" aria-label="Ordenar productos">
+          <option value="featured">Destacados</option><option value="low">Menor precio</option><option value="high">Mayor precio</option><option value="name">Nombre A-Z</option>
+        </select>
+      </div>
+      <div class="product-grid" id="product-grid"></div>
+      <div class="empty-state hidden" id="empty-state"><span>⌕</span><h3>NO ENCONTRAMOS RESULTADOS</h3><p>Probá con otro nombre, marca o categoría.</p><button class="text-btn" id="reset-filters">Limpiar filtros ↗</button></div>
+    </section>
+
+
+    <section class="category-section section-wrap">
+      <div class="section-heading"><div><p class="eyebrow">ENCONTRÁ TU ESTILO</p><h2>COMPRÁ POR CATEGORÍA</h2></div><span class="heading-note">01 — CATEGORÍAS</span></div>
+      <div class="category-grid">
+        <button class="category-tile tile-football" data-category="botines"><span>01 / CANCHA</span><strong>BOTINES</strong><i>↗</i></button>
+        <button class="category-tile tile-f11" data-category="f11"><span>02 / FÚTBOL 11</span><strong>F11</strong><i>↗</i></button>
+        <button class="category-tile tile-sneakers" data-category="zapatillas"><span>03 / CALLE</span><strong>ZAPATILLAS</strong><i>↗</i></button>
+        <button class="category-tile tile-slides" data-category="ojotas"><span>04 / RELAX</span><strong>OJOTAS</strong><i>↗</i></button>
+      </div>
+    </section>
+
+    <section class="promo-band">
+      <div><p class="eyebrow">OPORTUNIDADES PARA VOS</p><h2>OFERTAS QUE<br><span>NO SE DUERMEN.</span></h2></div>
+      <p>Elegí tu próximo par y aprovechá los precios especiales de la tienda.</p>
+      <button class="light-btn" data-category="ofertas">VER OFERTAS ↗</button>
+    </section>
+  </main>
+
+  <main id="product-detail-view" class="product-detail-view hidden">
+    <div class="detail-top">
+      <button class="detail-back" id="detail-back" type="button">← VOLVER AL CATÁLOGO</button>
+      <span class="detail-reference">FICHA DE REFERENCIA</span>
+    </div>
+    <div id="product-detail-content"></div>
+  </main>
+
+  <main id="admin-view" class="admin-view hidden">
+    <div class="admin-top"><div><p class="eyebrow">PANEL DE CONTROL</p><h1>ADMINISTRACIÓN</h1><p>Gestioná el catálogo, los precios y el stock de la tienda.</p></div><button class="outline-btn" id="back-store">← VOLVER A LA TIENDA</button></div>
+    <div class="admin-stats">
+      <div class="stat-card"><span>PRODUCTOS</span><strong id="stat-products">0</strong><small>En el catálogo</small></div>
+      <div class="stat-card"><span>UNIDADES EN STOCK</span><strong id="stat-stock">0</strong><small>Disponibles</small></div>
+      <div class="stat-card"><span>OFERTAS ACTIVAS</span><strong id="stat-offers">0</strong><small>Productos rebajados</small></div>
+    </div>
+    <div class="admin-content">
+      <div class="admin-form-card">
+        <div class="section-heading"><div><p class="eyebrow">CATÁLOGO</p><h2 id="form-title">AGREGAR PRODUCTO</h2></div></div>
+        <form id="product-form">
+          <input type="hidden" id="product-id">
+          <label>Nombre del producto<input id="p-name" required placeholder="Ej. Nike Mercurial Vapor 16"></label>
+          <div class="form-two">
+            <label>Marca<select id="p-brand"><option>Nike</option><option>Adidas</option><option>Puma</option><option>Otro</option></select></label>
+            <label>Categoría<select id="p-category"><option value="botines">Botines</option><option value="f11">Botines F11</option><option value="zapatillas">Zapatillas</option><option value="ojotas">Ojotas</option></select></label>
+          </div>
+          <div class="form-two">
+            <label>Precio ($)<input id="p-price" type="number" min="1" required placeholder="150000"></label>
+            <label>Precio anterior ($)<input id="p-old-price" type="number" min="0" placeholder="Opcional"></label>
+          </div>
+          <div class="form-two">
+            <label>Stock<input id="p-stock" type="number" min="0" required value="1"></label>
+            <label>Talles disponibles<input id="p-sizes" placeholder="39, 40, 41, 42"></label>
+          </div>
+          <label>Fotografías del producto
+            <input id="p-images" type="file" accept="image/*" multiple>
+            <small class="field-help">Podés seleccionar varias fotos. Se guardarán en Supabase Storage.</small>
+          </label>
+          <div id="image-preview" class="image-preview"></div>
+          <label>Descripción<textarea id="p-description" rows="3" placeholder="Detalles del producto..."></textarea></label>
+          <label class="check-label"><input id="p-featured" type="checkbox"> Mostrar como destacado</label>
+          <div class="form-actions"><button class="primary-btn" type="submit" id="save-product">GUARDAR PRODUCTO ↗</button><button class="text-btn hidden" type="button" id="cancel-edit">Cancelar edición</button></div>
+        </form>
+      </div>
+      <div class="admin-list-card">
+        <div class="list-heading"><div><p class="eyebrow">INVENTARIO</p><h2>PRODUCTOS CARGADOS</h2></div><input id="admin-search" placeholder="Buscar producto..."></div>
+        <div class="table-wrap"><table><thead><tr><th>PRODUCTO</th><th>PRECIO</th><th>STOCK</th><th>OFERTA</th><th>ACCIONES</th></tr></thead><tbody id="admin-table"></tbody></table></div>
+      </div>
+    </div>
+    <div class="admin-account">
+      <span id="admin-user-label">No hay una sesión iniciada.</span>
+      <button class="outline-btn" id="admin-logout" type="button">CERRAR SESIÓN</button>
+    </div>
+    <p class="admin-warning" id="admin-status">Conectando con Supabase...</p>
+  </main>
+
+
+  <div class="login-backdrop hidden" id="login-backdrop">
+    <form class="login-card" id="login-form">
+      <button class="login-close" id="login-close" type="button" aria-label="Cerrar">✕</button>
+      <p class="eyebrow">ACCESO PRIVADO</p>
+      <h2>ADMINISTRACIÓN</h2>
+      <p>Ingresá con tu cuenta de administrador.</p>
+      <label>Correo electrónico<input id="login-email" type="email" autocomplete="username" required placeholder="admin@tutienda.com"></label>
+      <label>Contraseña<input id="login-password" type="password" autocomplete="current-password" required placeholder="Tu contraseña"></label>
+      <button class="primary-btn" id="login-submit" type="submit">INICIAR SESIÓN ↗</button>
+      <small id="login-error" role="alert"></small>
+    </form>
+  </div>
+  <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+  <aside class="cart-drawer" id="cart-drawer">
+    <div class="drawer-head"><div><p class="eyebrow">TU SELECCIÓN</p><h2>MI CARRITO</h2></div><button class="icon-btn" id="cart-close">✕</button></div>
+    <div id="cart-items" class="cart-items"></div>
+    <div class="cart-footer"><div class="cart-total"><span>TOTAL</span><strong id="cart-total">$0</strong></div><button class="primary-btn" id="checkout">CONSULTAR POR WHATSAPP ↗</button><small>La compra se coordina directamente con la tienda.</small></div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+  <footer><a class="brand" href="#"><span class="brand-mark">FS</span><span>FÚTBOL<span class="brand-light">STORE</span></span></a><p>EL EQUIPO QUE TE ACOMPAÑA EN CADA JUGADA.</p><span>© 2026 FÚTBOL STORE</span></footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
