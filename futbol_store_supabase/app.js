@@ -183,7 +183,7 @@ $("checkout").addEventListener("click",()=>{
  if(!cart.length){toast("Tu carrito está vacío");return;}
  const lines=cart.map(x=>{const {p,v}=cartVariant(x);return `• ${p.name} · Talle ${v.size} x${x.qty} - ${money(p.price*x.qty)}`;});
  const total=cart.reduce((s,x)=>{const {p}=cartVariant(x);return s+p.price*x.qty;},0);
- window.open(`https://wa.me/?text=${encodeURIComponent(`Hola! Quiero consultar por estos productos:\n${lines.join("\n")}\nTotal estimado: ${money(total)}`)}`,"_blank");
+ window.open(`https://wa.me/5492916442056?text=${encodeURIComponent(`Hola! Quiero consultar por estos productos:\n${lines.join("\n")}\nTotal estimado: ${money(total)}`)}`,"_blank");
 });
 
 // Navegación por hash: permite recargar el panel si se está en #admin,

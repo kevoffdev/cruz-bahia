@@ -231,3 +231,11 @@
     padding: 12px;
   }
 }
+
+
+/* Contacto directo por WhatsApp en el encabezado */
+.header-whatsapp{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 11px;background:#20b968;color:#fff;text-decoration:none;font-size:9px;font-weight:900;letter-spacing:.7px;line-height:1;border-radius:3px;white-space:nowrap;transition:background .2s,transform .2s}
+.header-whatsapp:hover{background:#159b54;transform:translateY(-1px)}
+.header-whatsapp svg{width:17px;height:17px;fill:currentColor;flex:none}
+@media(max-width:720px){.header-whatsapp{width:34px;height:34px;padding:8px;gap:0}.header-whatsapp span{display:none}.header-actions{gap:7px}.header-whatsapp svg{width:19px;height:19px}}
+@media(max-width:390px){.header-actions{gap:5px}.header-whatsapp{width:31px;height:31px}.admin-link{padding:9px 8px;font-size:8px}}
