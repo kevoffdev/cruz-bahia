@@ -104,9 +104,10 @@
             <label>Precio ($)<input id="p-price" type="number" min="1" required placeholder="150000"></label>
             <label>Precio anterior ($)<input id="p-old-price" type="number" min="0" placeholder="Opcional"></label>
           </div>
-          <div class="form-two">
-            <label>Stock<input id="p-stock" type="number" min="0" required value="1"></label>
-            <label>Talles disponibles<input id="p-sizes" placeholder="39, 40, 41, 42"></label>
+          <div class="variant-editor">
+            <div class="variant-editor-heading"><div><strong>STOCK POR TALLE</strong><small>Definí la cantidad disponible de cada talle para este producto.</small></div><button class="outline-btn" id="add-variant" type="button">+ AGREGAR TALLE</button></div>
+            <div class="variant-input-list" id="variant-input-list"></div>
+            <div class="variant-total">STOCK TOTAL <strong id="variant-total">0 unidades</strong></div>
           </div>
           <label>Fotografías del producto
             <input id="p-images" type="file" accept="image/*" multiple>
@@ -123,6 +124,10 @@
         <div class="table-wrap"><table><thead><tr><th>PRODUCTO</th><th>PRECIO</th><th>STOCK</th><th>OFERTA</th><th>ACCIONES</th></tr></thead><tbody id="admin-table"></tbody></table></div>
       </div>
     </div>
+    <section class="admin-history-card">
+      <div class="list-heading"><div><p class="eyebrow">TRAZABILIDAD</p><h2>MOVIMIENTOS DE STOCK</h2></div><select id="history-product-filter"><option value="all">Todos los productos</option></select></div>
+      <div class="table-wrap"><table><thead><tr><th>FECHA</th><th>PRODUCTO</th><th>TALLE</th><th>MOVIMIENTO</th><th>CAMBIO</th><th>STOCK RESULTANTE</th></tr></thead><tbody id="history-table"><tr><td colspan="6">Seleccioná un producto para consultar movimientos.</td></tr></tbody></table></div>
+    </section>
     <div class="admin-account">
       <span id="admin-user-label">No hay una sesión iniciada.</span>
       <button class="outline-btn" id="admin-logout" type="button">CERRAR SESIÓN</button>

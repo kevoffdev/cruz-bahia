@@ -107,3 +107,33 @@
  .detail-specs{gap:7px}
  .detail-specs strong{font-size:9px}
 }
+
+/* Inventario por talle y fotografías completas */
+.product-image img,.detail-main-image img{object-fit:contain!important;object-position:center center!important;padding:10px;}
+.preview-thumb img{object-fit:contain!important;object-position:center center!important;padding:5px;background:#e6e6df;}
+.product-card.is-sold-out .product-image img{opacity:.48;filter:grayscale(1);}
+.sold-out-tag{background:#777!important;color:#fff!important;}
+.add-btn:disabled{background:#777;cursor:not-allowed;font-size:9px;letter-spacing:.4px;padding:0 8px;width:auto;}
+.out-of-stock-text{color:#888;font-weight:700;}
+.variant-editor{border:1px solid var(--line);padding:14px;margin:4px 0 16px;background:#fafaf8;}
+.variant-editor-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;}
+.variant-editor-heading strong{display:block;font-size:11px;letter-spacing:.7px;}
+.variant-editor-heading small{display:block;color:#888;font-size:10px;margin-top:4px;}
+.variant-editor-heading .outline-btn{white-space:nowrap;padding:9px;font-size:8px;}
+.variant-input-row{display:grid;grid-template-columns:1fr 1fr 34px;gap:8px;align-items:end;margin-bottom:9px;}
+.variant-input-row label{margin:0!important;}
+.variant-input-row input{margin-top:5px!important;}
+.remove-variant{height:36px;border:1px solid #e2c8c5;background:#fff;color:#a43b32;cursor:pointer;}
+.variant-total{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:11px;margin-top:8px;font-size:9px;font-weight:800;}
+.variant-total strong{font-size:12px;}
+.variant-empty{font-size:11px;color:#888;margin:12px 0;}
+.detail-size-option{min-width:46px;padding:10px 12px;background:#fff;border:1px solid var(--line);text-align:center;font-size:11px;font-weight:800;cursor:pointer;}
+.detail-size-option.selected{background:var(--ink);border-color:var(--ink);color:#fff;}
+.detail-size-option.is-disabled,.detail-size-option:disabled{background:#e5e5e5;color:#aaa;border-color:#ddd;text-decoration:line-through;cursor:not-allowed;}
+.size-feedback{font-size:10px;color:#888;margin:10px 0 0;}
+.detail-add-cart{margin-top:16px;width:100%;justify-content:center;}
+.detail-add-cart:disabled{opacity:.45;cursor:not-allowed;}
+.admin-history-card{background:#fff;padding:22px;margin-top:18px;}
+.admin-history-card .list-heading select{padding:10px;border:1px solid #deded7;background:#fafaf8;min-width:180px;}
+.stock-in{color:#27834b;font-weight:800;}.stock-out{color:#b43d32;font-weight:800;}
+@media(max-width:720px){.variant-editor-heading{align-items:flex-start;flex-direction:column;}.variant-editor-heading .outline-btn{width:100%;}.variant-input-row{grid-template-columns:1fr 1fr 34px;}.admin-history-card{padding:16px;}.admin-history-card .list-heading select{width:100%;}.detail-main-image img{padding:8px;}}

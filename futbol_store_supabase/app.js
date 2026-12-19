@@ -7,7 +7,7 @@ const CART_KEY = "futbolstore_cart_v1";
 const $ = id => document.getElementById(id);
 const money = n => new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(n || 0);
 const categoryNames = {all:"Productos",botines:"Botines",f11:"Botines F11",zapatillas:"Zapatillas",ojotas:"Ojotas",ofertas:"Ofertas"};
-let products = [], cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+let products = [], cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]"), editingVariants = [], selectedVariantId = null;
 let activeCategory="all", activeBrand="all", searchTerm="", currentSession=null, selectedExistingImages=[], routeChanging=false, activeProductId=null;
 
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2400);}
@@ -21,7 +21,10 @@ function setStatus(message){$("admin-status").textContent=message;}
 async function loadProducts(){
   const {data,error}=await supabase.from("products").select("*").eq("active",true).order("created_at",{ascending:false});
   if(error){console.error(error);toast("No se pudo cargar el catálogo");return;}
-  products=data||[];renderProducts();renderCart();
+  const ids=(data||[]).map(p=>p.id);
+  let variants=[];
+  if(ids.length){const result=await supabase.from("product_variants").select("id,product_id,size,stock").in("product_id",ids).order("size");if(result.error){console.error(result.error);toast("No se pudo cargar el stock por talle");return;}variants=result.data||[];}
+  products=(data||[]).map(p=>({...p,variants:variants.filter(v=>v.product_id===p.id)}));renderProducts();renderCart();
 }
 function normalizeText(value=""){
  return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -31,7 +34,7 @@ function filteredProducts(){
  let list=products.filter(p=>p.active!==false).filter(p=>{
   const categoryOk=activeCategory==="all"||(activeCategory==="ofertas"?isOffer(p):p.category===activeCategory);
   const brandOk=activeBrand==="all"||normalizeText(p.brand)===normalizeText(activeBrand);
-  const searchable=normalizeText([p.name,p.brand,categoryNames[p.category]||p.category,p.description,p.sizes].filter(Boolean).join(" "));
+  const searchable=normalizeText([p.name,p.brand,categoryNames[p.category]||p.category,p.description,p.sizes,(p.variants||[]).map(v=>v.size).join(" ")].filter(Boolean).join(" "));
   const searchOk=!query||searchable.includes(query);
   return categoryOk&&brandOk&&searchOk;
  });
@@ -48,21 +51,25 @@ function renderProducts(){
  $("products-eyebrow").textContent=activeCategory==="ofertas"?"PRECIOS ESPECIALES":"SELECCIÓN DE LA TIENDA";
  $("product-count").textContent=`${list.length} PRODUCTOS`;
  $("product-grid").innerHTML=list.map(p=>{
-  const imgs=productImages(p), first=imgs[0]?imageUrl(imgs[0]):"";
-  return `<article class="product-card" data-product="${escapeHtml(p.id)}" tabindex="0" role="link" aria-label="Ver detalles de ${escapeHtml(p.name)}">
+  const imgs=productImages(p), first=imgs[0]?imageUrl(imgs[0]):"", available=(p.variants||[]).reduce((n,v)=>n+Number(v.stock),0);
+  const needsSizes=(p.variants||[]).length===0;
+  const soldOut=needsSizes||available===0;
+  const sizes=(p.variants||[]).filter(v=>Number(v.stock)>0).map(v=>v.size);
+  return `<article class="product-card ${soldOut?'is-sold-out':''}" data-product="${escapeHtml(p.id)}" tabindex="0" role="link" aria-label="Ver detalles de ${escapeHtml(p.name)}">
    <div class="product-image">${first?`<img src="${escapeHtml(first)}" alt="${escapeHtml(p.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">`:""}<span class="product-placeholder" ${first?'style="display:none"':""}>${escapeHtml((p.brand||"").toUpperCase())}</span>
     ${imgs.length>1?`<span class="photo-count">${imgs.length} FOTOS</span>`:""}
-    ${isOffer(p)?'<span class="product-tag">OFERTA</span>':p.featured?'<span class="product-tag">DESTACADO</span>':""}
-    <button class="add-btn" data-add="${p.id}" aria-label="Agregar al carrito">+</button>
+    ${needsSizes?'<span class="product-tag sold-out-tag">TALLES A CONFIGURAR</span>':soldOut?'<span class="product-tag sold-out-tag">AGOTADO</span>':isOffer(p)?'<span class="product-tag">OFERTA</span>':p.featured?'<span class="product-tag">DESTACADO</span>':""}
+    <button class="add-btn" data-view-product="${p.id}" aria-label="Ver talles" ${soldOut?'disabled':''}>${needsSizes?'SIN TALLES':soldOut?'AGOTADO':'VER TALLES'}</button>
    </div>
    <div class="product-info"><div class="product-brand">${escapeHtml(p.brand)} · ${escapeHtml(categoryNames[p.category]||p.category)}</div><div class="product-name">${escapeHtml(p.name)}</div>
     <div class="price-row"><span class="price">${money(p.price)}</span>${isOffer(p)?`<span class="old-price">${money(p.old_price)}</span>`:""}</div>
-    <div class="product-sizes">${p.sizes?`Talles: ${escapeHtml(p.sizes)}`:"Consultá talles disponibles"}</div>
+    <div class="product-sizes">${sizes.length?`Talles: ${escapeHtml(sizes.join(", "))}`:needsSizes?'<span class="out-of-stock-text">Talles a configurar</span>':'<span class="out-of-stock-text">Sin talles disponibles</span>'}</div>
    </div></article>`;
  }).join("");
  $("empty-state").classList.toggle("hidden",list.length!==0);
  $("product-grid").classList.toggle("hidden",list.length===0);
 }
+
 function setCategory(category){
  activeCategory=category;activeBrand="all";
  document.querySelectorAll(".main-nav a").forEach(a=>a.classList.toggle("active",a.dataset.category===category));
@@ -98,32 +105,25 @@ $("product-grid").addEventListener("keydown",e=>{
 
 function renderProductDetail(p){
  const images=productImages(p), first=images[0]?imageUrl(images[0]):"";
- const sizes=String(p.sizes||"").split(/[,;]+/).map(size=>size.trim()).filter(Boolean);
+ const variants=p.variants||[];
  const category=categoryNames[p.category]||p.category||"Producto";
+ const available=variants.reduce((n,v)=>n+Number(v.stock),0);
+ selectedVariantId=null;
  $("product-detail-content").innerHTML=`
   <section class="detail-layout" aria-label="Detalles del producto">
-   <div class="detail-gallery">
-    <div class="detail-main-image">${first?`<img id="detail-main-image" src="${escapeHtml(first)}" alt="${escapeHtml(p.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">`:""}<div class="detail-placeholder" ${first?'style="display:none"':""}>${escapeHtml((p.brand||"").toUpperCase())}</div>${images.length>1?`<span class="detail-photo-count">${images.length} FOTOS</span>`:""}</div>
+   <div class="detail-gallery"><div class="detail-main-image">${first?`<img id="detail-main-image" src="${escapeHtml(first)}" alt="${escapeHtml(p.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">`:""}<div class="detail-placeholder" ${first?'style="display:none"':""}>${escapeHtml((p.brand||"").toUpperCase())}</div>${images.length>1?`<span class="detail-photo-count">${images.length} FOTOS</span>`:""}</div>
     ${images.length>1?`<div class="detail-thumbnails" aria-label="Fotos del producto">${images.map((path,index)=>`<button class="detail-thumbnail${index===0?" active":""}" type="button" data-detail-image="${index}" aria-label="Ver foto ${index+1}" aria-current="${index===0?"true":"false"}"><img src="${escapeHtml(imageUrl(path))}" alt=""></button>`).join("")}</div>`:""}
    </div>
-   <div class="detail-copy">
-    <p class="eyebrow">${escapeHtml((p.brand||"").toUpperCase())} · ${escapeHtml(category.toUpperCase())}</p>
-    ${isOffer(p)?'<span class="detail-offer">PRECIO DE REFERENCIA · OFERTA</span>':""}
-    <h1>${escapeHtml(p.name)}</h1>
+   <div class="detail-copy"><p class="eyebrow">${escapeHtml((p.brand||"").toUpperCase())} · ${escapeHtml(category.toUpperCase())}</p>${isOffer(p)?'<span class="detail-offer">PRECIO DE REFERENCIA · OFERTA</span>':""}<h1>${escapeHtml(p.name)}</h1>
     <div class="detail-price-row"><strong>${money(p.price)}</strong>${isOffer(p)?`<span>${money(p.old_price)}</span>`:""}</div>
-    <p class="detail-disclaimer">Precio y disponibilidad informativos. Consultá con la tienda para confirmar los datos.</p>
-    <div class="detail-rule"></div>
-    <div class="detail-specs">
-     <div><span>CATEGORÍA</span><strong>${escapeHtml(category)}</strong></div>
-     <div><span>MARCA</span><strong>${escapeHtml(p.brand||"—")}</strong></div>
-     <div><span>DISPONIBILIDAD</span><strong>${Number(p.stock)>0?"Disponible":"Consultar"}</strong></div>
-    </div>
-    <div class="detail-sizes"><h2>TALLES</h2>${sizes.length?`<div class="detail-size-list">${sizes.map(size=>`<span>${escapeHtml(size)}</span>`).join("")}</div>`:'<p>Consultá los talles disponibles.</p>'}</div>
+    <div class="detail-rule"></div><div class="detail-specs"><div><span>CATEGORÍA</span><strong>${escapeHtml(category)}</strong></div><div><span>MARCA</span><strong>${escapeHtml(p.brand||"—")}</strong></div><div><span>DISPONIBILIDAD</span><strong>${variants.length===0?"Talles a configurar":available>0?`${available} unidades`:"Agotado"}</strong></div></div>
+    <div class="detail-sizes"><h2>SELECCIONÁ TU TALLE</h2>${variants.length?`<div class="detail-size-list">${variants.map(v=>`<button type="button" class="detail-size-option ${Number(v.stock)>0?'':'is-disabled'}" data-variant="${v.id}" ${Number(v.stock)>0?'':'disabled'}>${escapeHtml(v.size)}</button>`).join("")}</div><p class="size-feedback" id="size-feedback">Elegí un talle disponible para continuar.</p>`:`<p>Los talles de este producto todavía no fueron configurados. Consultá con la tienda.</p>`}</div>
+    <button type="button" class="primary-btn detail-add-cart" id="detail-add-cart" disabled>AGREGAR AL CARRITO</button>
     <div class="detail-description"><h2>DESCRIPCIÓN</h2><p>${escapeHtml(p.description||"Sin descripción adicional. Consultá con la tienda para más información.")}</p></div>
-    <p class="detail-note">Esta ficha es solo una referencia visual y no confirma stock ni realiza una compra.</p>
    </div>
   </section>`;
 }
+
 async function showProductDetail(id,{updateRoute=true}={}){
  const p=products.find(item=>String(item.id)===String(id)&&item.active!==false);
  if(!p){toast("No encontramos ese producto");showStore();return false;}
@@ -137,6 +137,9 @@ async function showProductDetail(id,{updateRoute=true}={}){
  return true;
 }
 $("product-detail-view").addEventListener("click",e=>{
+ const sizeButton=e.target.closest("[data-variant]");
+ if(sizeButton){selectedVariantId=sizeButton.dataset.variant;document.querySelectorAll(".detail-size-option").forEach(b=>b.classList.toggle("selected",b===sizeButton));$("detail-add-cart").disabled=false;const v=(products.find(p=>String(p.id)===String(activeProductId))?.variants||[]).find(x=>x.id===selectedVariantId);$("size-feedback").textContent=v?`${v.stock} unidades disponibles`:"";return;}
+ if(e.target.closest("#detail-add-cart")){addToCart(activeProductId,selectedVariantId);return;}
  const thumb=e.target.closest("[data-detail-image]");
  if(!thumb)return;
  const p=products.find(item=>String(item.id)===String(activeProductId));
@@ -151,29 +154,35 @@ $("product-detail-view").addEventListener("click",e=>{
 });
 $("detail-back").addEventListener("click",()=>showStore());
 
-function addToCart(id){
- const p=products.find(x=>x.id===id);if(!p||p.stock<1){toast("Producto sin stock");return;}
- const item=cart.find(x=>x.id===id);if(item){if(item.qty>=p.stock){toast("No hay más unidades disponibles");return;}item.qty++;}
- else cart.push({id,qty:1});saveCart();renderCart();toast("Agregado al carrito");
+function addToCart(id,variantId){
+ const p=products.find(x=>String(x.id)===String(id));if(!p)return;
+ const variant=(p.variants||[]).find(v=>String(v.id)===String(variantId));
+ if(!variant||Number(variant.stock)<1){toast("Seleccioná un talle disponible");return;}
+ const key=`${p.id}:${variant.id}`,item=cart.find(x=>x.key===key);
+ if(item){if(item.qty>=Number(variant.stock)){toast("No hay más unidades de ese talle");return;}item.qty++;}
+ else cart.push({key,id:p.id,variantId:variant.id,size:variant.size,qty:1});
+ saveCart();renderCart();toast(`Talle ${variant.size} agregado al carrito`);
 }
+function cartVariant(item){const p=products.find(x=>String(x.id)===String(item.id));return {p,v:p?.variants?.find(x=>String(x.id)===String(item.variantId))};}
 function renderCart(){
- cart=cart.filter(x=>products.some(p=>p.id===x.id));$("cart-count").textContent=cart.reduce((n,x)=>n+x.qty,0);
- $("cart-items").innerHTML=cart.length?cart.map(item=>{const p=products.find(x=>x.id===item.id);return `<div class="cart-item"><div class="cart-thumb">${escapeHtml((p.brand||"").slice(0,3).toUpperCase())}</div><div><strong>${escapeHtml(p.name)}</strong><small>${money(p.price)} · ${money(p.price*item.qty)}</small><div class="qty-controls"><button data-qty="${p.id}" data-delta="-1">−</button><span>${item.qty}</span><button data-qty="${p.id}" data-delta="1">+</button></div></div><button class="text-btn" data-remove="${p.id}">✕</button></div>`}).join(""):'<div class="empty-state"><span>♧</span><h3>EL CARRITO ESTÁ VACÍO</h3><p>Sumá productos para empezar.</p></div>';
- $("cart-total").textContent=money(cart.reduce((sum,x)=>sum+products.find(p=>p.id===x.id).price*x.qty,0));saveCart();
+ cart=cart.filter(x=>{const {p,v}=cartVariant(x);if(!p||!v||Number(v.stock)<=0)return false;x.qty=Math.min(Number(x.qty)||1,Number(v.stock));return true;});$("cart-count").textContent=cart.reduce((n,x)=>n+x.qty,0);
+ $("cart-items").innerHTML=cart.length?cart.map(item=>{const {p,v}=cartVariant(item);return `<div class="cart-item"><div class="cart-thumb">${escapeHtml((p.brand||"").slice(0,3).toUpperCase())}</div><div><strong>${escapeHtml(p.name)}</strong><small>Talle ${escapeHtml(v.size)} · ${money(p.price)} · ${money(p.price*item.qty)}</small><div class="qty-controls"><button data-qty="${item.key}" data-delta="-1">−</button><span>${item.qty}</span><button data-qty="${item.key}" data-delta="1" ${item.qty>=Number(v.stock)?'disabled':''}>+</button></div></div><button class="text-btn" data-remove="${item.key}">✕</button></div>`}).join(""):'<div class="empty-state"><span>♧</span><h3>EL CARRITO ESTÁ VACÍO</h3><p>Sumá productos para empezar.</p></div>';
+ $("cart-total").textContent=money(cart.reduce((sum,x)=>{const {p}=cartVariant(x);return sum+(p?p.price*x.qty:0)},0));saveCart();
 }
 $("cart-items").addEventListener("click",e=>{
  const qty=e.target.closest("[data-qty]"),remove=e.target.closest("[data-remove]");
- if(remove)cart=cart.filter(x=>x.id!==remove.dataset.remove);
- if(qty){const item=cart.find(x=>x.id===qty.dataset.qty),p=products.find(x=>x.id===qty.dataset.qty);if(item){item.qty+=Number(qty.dataset.delta);if(item.qty<=0)cart=cart.filter(x=>x.id!==qty.dataset.qty);if(item&&p&&item.qty>p.stock)item.qty=p.stock;}}
+ if(remove)cart=cart.filter(x=>x.key!==remove.dataset.remove);
+ if(qty){const item=cart.find(x=>x.key===qty.dataset.qty),{v}=cartVariant(item||{});if(item){item.qty+=Number(qty.dataset.delta);if(item.qty<=0)cart=cart.filter(x=>x.key!==qty.dataset.qty);if(item&&v&&item.qty>v.stock)item.qty=v.stock;}}
  renderCart();
 });
+
 function openCart(){$("cart-drawer").classList.add("open");$("drawer-backdrop").classList.remove("hidden");}
 function closeCart(){$("cart-drawer").classList.remove("open");$("drawer-backdrop").classList.add("hidden");}
 $("cart-toggle").addEventListener("click",openCart);$("cart-close").addEventListener("click",closeCart);$("drawer-backdrop").addEventListener("click",closeCart);
 $("checkout").addEventListener("click",()=>{
  if(!cart.length){toast("Tu carrito está vacío");return;}
- const lines=cart.map(x=>{const p=products.find(y=>y.id===x.id);return `• ${p.name} x${x.qty} - ${money(p.price*x.qty)}`;});
- const total=cart.reduce((s,x)=>s+products.find(p=>p.id===x.id).price*x.qty,0);
+ const lines=cart.map(x=>{const {p,v}=cartVariant(x);return `• ${p.name} · Talle ${v.size} x${x.qty} - ${money(p.price*x.qty)}`;});
+ const total=cart.reduce((s,x)=>{const {p}=cartVariant(x);return s+p.price*x.qty;},0);
  window.open(`https://wa.me/?text=${encodeURIComponent(`Hola! Quiero consultar por estos productos:\n${lines.join("\n")}\nTotal estimado: ${money(total)}`)}`,"_blank");
 });
 
@@ -239,17 +248,22 @@ window.addEventListener("hashchange",async()=>{
 async function loadAdminProducts(){
  const {data,error}=await supabase.from("products").select("*").order("created_at",{ascending:false});
  if(error){setStatus("Error cargando inventario: "+error.message);return;}
- products=data||[];renderAdmin();renderProducts();renderCart();setStatus("Conectado a Supabase. Los cambios se guardan en la nube.");
+ const ids=(data||[]).map(p=>p.id);let variants=[];
+ if(ids.length){const result=await supabase.from("product_variants").select("id,product_id,size,stock").in("product_id",ids).order("size");if(result.error){setStatus("Error cargando talles: "+result.error.message+". Ejecutá la migración SQL.");return;}variants=result.data||[];}
+ products=(data||[]).map(p=>({...p,variants:variants.filter(v=>v.product_id===p.id)}));renderAdmin();renderProducts();renderCart();await loadStockHistory();setStatus("Conectado a Supabase. Stock por talle sincronizado.");
 }
 function renderAdmin(){
- $("stat-products").textContent=products.length;$("stat-stock").textContent=products.reduce((s,p)=>s+Number(p.stock),0);$("stat-offers").textContent=products.filter(isOffer).length;
+ $("stat-products").textContent=products.length;$("stat-stock").textContent=products.reduce((s,p)=>s+(p.variants||[]).reduce((n,v)=>n+Number(v.stock),0),0);$("stat-offers").textContent=products.filter(isOffer).length;
  const q=$("admin-search").value.toLowerCase();
- $("admin-table").innerHTML=products.filter(p=>normalizeText(p.name).includes(normalizeText(q))||normalizeText(p.brand).includes(normalizeText(q))).map(p=>`<tr><td class="table-product">${escapeHtml(p.name)}<br><small>${escapeHtml(p.brand)} · ${escapeHtml(categoryNames[p.category])}</small></td><td>${money(p.price)}</td><td>${p.stock}</td><td>${isOffer(p)?"Sí":"—"}</td><td><div class="table-actions"><button data-edit="${p.id}">Editar</button><button class="delete-btn" data-delete="${p.id}">Borrar</button></div></td></tr>`).join("")||'<tr><td colspan="5">No hay productos cargados.</td></tr>';
+ $("admin-table").innerHTML=products.filter(p=>normalizeText(p.name).includes(normalizeText(q))||normalizeText(p.brand).includes(normalizeText(q))).map(p=>{const total=(p.variants||[]).reduce((n,v)=>n+Number(v.stock),0);return `<tr><td class="table-product">${escapeHtml(p.name)}<br><small>${escapeHtml(p.brand)} · ${escapeHtml(categoryNames[p.category])}</small></td><td>${money(p.price)}</td><td>${total} <small>(${(p.variants||[]).length} talles)</small></td><td>${isOffer(p)?"Sí":"—"}</td><td><div class="table-actions"><button data-edit="${p.id}">Editar</button><button data-history="${p.id}">Movimientos</button><button class="delete-btn" data-delete="${p.id}">Borrar</button></div></td></tr>`}).join("")||'<tr><td colspan="5">No hay productos cargados.</td></tr>';
+ const filter=$("history-product-filter");if(filter){const current=filter.value;filter.innerHTML='<option value="all">Todos los productos</option>'+products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");filter.value=products.some(p=>p.id===current)?current:"all";}
 }
+
 $("admin-search").addEventListener("input",renderAdmin);
 $("admin-table").addEventListener("click",async e=>{
- const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");
+ const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]"),history=e.target.closest("[data-history]");
  if(edit)loadProduct(edit.dataset.edit);
+ if(history){$("history-product-filter").value=history.dataset.history;await loadStockHistory();$("history-product-filter").scrollIntoView({behavior:"smooth",block:"center"});}
  if(del){const p=products.find(x=>x.id===del.dataset.delete);if(p&&confirm(`¿Eliminar "${p.name}" del catálogo?`)){await deleteProduct(p);}}
 });
 
@@ -259,14 +273,22 @@ function renderImagePreview(){
  $("image-preview").innerHTML=[...urls,...files].map((img,i)=>`<div class="preview-thumb"><img src="${img.url}" alt="Foto ${i+1}"><span>${img.existing?"Guardada":"Nueva"}</span></div>`).join("");
 }
 $("p-images").addEventListener("change",renderImagePreview);
+function renderVariantInputs(){
+ $("variant-input-list").innerHTML=editingVariants.map((v,i)=>`<div class="variant-input-row"><label>Talle<input class="variant-size-input" data-index="${i}" value="${escapeHtml(v.size)}" placeholder="Ej. 40" required></label><label>Stock<input class="variant-stock-input" data-index="${i}" type="number" min="0" step="1" value="${Number(v.stock)||0}" required></label><button type="button" class="remove-variant" data-remove-variant="${i}" aria-label="Eliminar talle">✕</button></div>`).join("")||'<p class="variant-empty">Todavía no agregaste talles.</p>';
+ $("variant-total").textContent=editingVariants.reduce((n,v)=>n+Math.max(0,Number(v.stock)||0),0)+" unidades";
+}
+$("add-variant").addEventListener("click",()=>{editingVariants.push({size:"",stock:0});renderVariantInputs();});
+$("variant-input-list").addEventListener("input",e=>{const i=Number(e.target.dataset.index);if(!Number.isInteger(i)||!editingVariants[i])return;if(e.target.classList.contains("variant-size-input"))editingVariants[i].size=e.target.value;if(e.target.classList.contains("variant-stock-input"))editingVariants[i].stock=Number(e.target.value);$("variant-total").textContent=editingVariants.reduce((n,v)=>n+Math.max(0,Number(v.stock)||0),0)+" unidades";});
+$("variant-input-list").addEventListener("click",e=>{const b=e.target.closest("[data-remove-variant]");if(b){editingVariants.splice(Number(b.dataset.removeVariant),1);renderVariantInputs();}});
 function resetForm(){
- $("product-form").reset();$("product-id").value="";$("p-stock").value=1;selectedExistingImages=[];$("image-preview").innerHTML="";
+ $("product-form").reset();$("product-id").value="";editingVariants=[];renderVariantInputs();selectedExistingImages=[];$("image-preview").innerHTML="";
  $("form-title").textContent="AGREGAR PRODUCTO";$("save-product").textContent="GUARDAR PRODUCTO ↗";$("cancel-edit").classList.add("hidden");
 }
 function loadProduct(id){
  const p=products.find(x=>x.id===id);if(!p)return;
  $("product-id").value=p.id;$("p-name").value=p.name;$("p-brand").value=p.brand;$("p-category").value=p.category;
- $("p-price").value=p.price;$("p-old-price").value=p.old_price||"";$("p-stock").value=p.stock;$("p-sizes").value=p.sizes||"";
+ $("p-price").value=p.price;$("p-old-price").value=p.old_price||"";
+ editingVariants=(p.variants||[]).map(v=>({...v}));renderVariantInputs();
  $("p-description").value=p.description||"";$("p-featured").checked=!!p.featured;
  selectedExistingImages=[...productImages(p)];$("p-images").value="";renderImagePreview();
  $("form-title").textContent="EDITAR PRODUCTO";$("save-product").textContent="ACTUALIZAR PRODUCTO ↗";$("cancel-edit").classList.remove("hidden");$("product-form").scrollIntoView({behavior:"smooth"});
@@ -297,19 +319,40 @@ $("product-form").addEventListener("submit",async e=>{
  const btn=$("save-product");btn.disabled=true;btn.textContent="GUARDANDO...";
  try{
   const newPaths=await uploadProductImages([...($("p-images").files||[])],id);
+  const normalized=editingVariants.map(v=>({id:v.id||null,size:String(v.size||"").trim(),stock:Number(v.stock)||0}));
+  if(normalized.some(v=>!v.size||!Number.isInteger(v.stock)||v.stock<0))throw new Error("Revisá los talles y sus cantidades.");
+  if(new Set(normalized.map(v=>normalizeText(v.size))).size!==normalized.length)throw new Error("No podés repetir un talle en el mismo producto.");
+  const total=normalized.reduce((n,v)=>n+v.stock,0);
   const p={name:$("p-name").value.trim(),brand:$("p-brand").value,category:$("p-category").value,
-   price:Number($("p-price").value),old_price:Number($("p-old-price").value)||0,stock:Number($("p-stock").value),
-   sizes:$("p-sizes").value.trim(),description:$("p-description").value.trim(),featured:$("p-featured").checked,
+   price:Number($("p-price").value),old_price:Number($("p-old-price").value)||0,stock:total,
+   sizes:normalized.map(v=>v.size).join(", "),description:$("p-description").value.trim(),featured:$("p-featured").checked,
    images:[...selectedExistingImages,...newPaths],active:true};
-  if(!p.name||p.price<=0||p.stock<0)throw new Error("Revisá los datos del producto.");
-  const {error}=await supabase.from("products").upsert(old?{...p,id}:{...p,id});
-  if(error)throw error;
+  if(!p.name||p.price<=0)throw new Error("Revisá los datos del producto.");
+  const {error}=await supabase.from("products").upsert({...p,id});if(error)throw error;
+  const keepIds=normalized.map(v=>v.id).filter(Boolean);
+  const removedVariants=(old?.variants||[]).filter(v=>!keepIds.includes(v.id));
+  if(removedVariants.length){const r=await supabase.from("product_variants").delete().in("id",removedVariants.map(v=>v.id));if(r.error)throw r.error;}
+  for(const v of normalized){
+   const row={product_id:id,size:v.size,stock:v.stock};
+   const result=v.id?await supabase.from("product_variants").update({size:v.size,stock:v.stock}).eq("id",v.id):await supabase.from("product_variants").insert(row);
+   if(result.error)throw result.error;
+  }
   const removed=old?productImages(old).filter(path=>!p.images.includes(path)):[];
   if(removed.length)await supabase.storage.from(BUCKET).remove(removed);
   resetForm();await loadAdminProducts();toast(old?"Producto actualizado":"Producto agregado");
  }catch(err){console.error(err);toast(err.message||"No se pudo guardar el producto");}
  finally{btn.disabled=false;btn.textContent=$("product-id").value?"ACTUALIZAR PRODUCTO ↗":"GUARDAR PRODUCTO ↗";}
 });
+
+async function loadStockHistory(){
+ const filter=$("history-product-filter");if(!filter)return;
+ let query=supabase.from("stock_movements").select("id,product_id,variant_id,size,movement_type,quantity_change,stock_after,reason,created_at,products(name)").order("created_at",{ascending:false}).limit(100);
+ if(filter.value!=="all")query=query.eq("product_id",filter.value);
+ const {data,error}=await query;
+ if(error){$("history-table").innerHTML=`<tr><td colspan="6">No se pudo cargar el historial: ${escapeHtml(error.message)}</td></tr>`;return;}
+ $("history-table").innerHTML=(data||[]).map(m=>`<tr><td>${new Date(m.created_at).toLocaleString("es-AR")}</td><td>${escapeHtml(m.products?.name||"Producto eliminado")}</td><td>${escapeHtml(m.size||"—")}</td><td>${escapeHtml(m.movement_type)}</td><td class="${Number(m.quantity_change)>=0?'stock-in':'stock-out'}">${Number(m.quantity_change)>0?'+':''}${m.quantity_change}</td><td>${m.stock_after}</td></tr>`).join("")||'<tr><td colspan="6">Todavía no hay movimientos registrados.</td></tr>';
+}
+$("history-product-filter").addEventListener("change",loadStockHistory);
 
 supabase.auth.onAuthStateChange((event,session)=>{
  currentSession=session;
