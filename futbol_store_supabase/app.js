@@ -79,6 +79,7 @@ function setCategory(category){
  $("products-section").scrollIntoView({behavior:"smooth",block:"start"});
 }
 document.querySelectorAll("[data-category]").forEach(el=>el.addEventListener("click",()=>setCategory(el.dataset.category)));
+document.querySelector('[data-view="store"]').addEventListener("click",e=>{e.preventDefault();showStore();setCategory("all");});
 document.querySelectorAll("#brand-filters .chip").forEach(el=>el.addEventListener("click",()=>{
  activeBrand=el.dataset.brand;document.querySelectorAll("#brand-filters .chip").forEach(b=>b.classList.toggle("active",b===el));renderProducts();
 }));
